@@ -1,4 +1,4 @@
-const VERSION='1bd99bd473c0',CACHE='lernland-app-'+VERSION;
+const VERSION='775fe2b83a25',CACHE='lernland-app-'+VERSION;
 self.addEventListener('install',e=>e.waitUntil((async()=>{const{files}=await(await fetch('precache.json',{cache:'no-store'})).json(),neu=await caches.open(CACHE);
  const alt=(await caches.keys()).filter(k=>k.startsWith('lernland-app-')&&k!==CACHE);const alte={};for(const k of alt){const r=await(await caches.open(k)).match('precache.json');if(r)Object.assign(alte,{[k]:(await r.json()).files})}
  const liste=Object.entries(files);let i=0;await Promise.all(Array.from({length:8},async()=>{while(i<liste.length){const[u,h]=liste[i++];if(await neu.match(u))continue;const k=alt.find(k=>alte[k]?.[u]===h),da=k&&await(await caches.open(k)).match(u);if(da){await neu.put(u,da);continue}const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(u);await neu.put(u,r)}}));
