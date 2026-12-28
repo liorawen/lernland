@@ -1,10 +1,12 @@
 import{SERVER,D,lies,leg,merke,abgleich,anmelden,geraet,fingerabdruck,alleKinder,aktivesKind,wechsle,neuesKind,kindWeg,pinFuerAlle,wochenGemeinsam,mediumLokal,medien,inhaltLokal,sicherung,einspielen,LAGER}from'./netz.js';
 import{h,tu,sicher,fehler,melde}from'./ui.js';
-import{verwaltung}from'./verwalten.js';
+import{verwaltung,verkleinern}from'./verwalten.js';
 import{sage,stopp,klang,warte}from'./ton.js';
 import{tag,plusTage,woche,summe,antwort,auswahl,uebungstage,wocheGeschafft,batzenJahr,geld,verbraucht,fortschritt,spass,MAX_BATZEN_JAHR,SCHLAF_TAGE,TAGE_WOCHE,ZIEL_WOCHEN}from'./stand.js';
 const app=document.getElementById('app'),INHALT=await fetch('content/themen.json').then(r=>r.json());
-const bild=(n,c='')=>h('img'+c,{src:n.includes('/')?n:`img/${n}.webp`,alt:'',draggable:false});
+// Beim allerersten Öffnen liefert der Hintergrunddienst eigene Bilder noch nicht aus, dann kommen sie direkt aus dem Lager.
+const ausLager=async(i,n)=>{const r=await(await caches.open(LAGER)).match(n);if(r)i.src=URL.createObjectURL(await r.blob())};
+const bild=(n,c='')=>{const direkt=!SERVER&&n.startsWith('medien/')&&!navigator.serviceWorker?.controller,i=h('img'+c,{src:direkt?'data:,':n.includes('/')?n:`img/${n}.webp`,alt:'',draggable:false});if(direkt)ausLager(i,n);return i};
 const zeige=(kl,...k)=>{app.className=kl;app.replaceChildren(...k.flat(9).filter(Boolean));scrollTo(0,0)};
 const rund=(svg,label,f)=>h('button.rund',{svg,'aria-label':label,tipp:f});
 const mische=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -33,8 +35,10 @@ function pinFeld(titel,text,ok,zurueck){let p='';const pk=h('div.punkte',{'aria-
 function pinSetzen(danach){wo='pin';let erste;const frage=()=>pinFeld(erste?'PIN wiederholen':'Eltern-PIN wählen',erste?'Bitte nochmals eingeben.':'Mit diesen vier Ziffern ändert nur ihr die Bildschirmzeit.',async p=>{if(!erste){erste=p;frage();return}if(p!==erste){erste=null;frage();app.querySelector('.fehler').textContent='Die beiden PIN waren verschieden.';return}
   const salz=crypto.randomUUID(),t=Date.now();D.stand.einst={...D.stand.einst,salz,pin:await pinHash(salz,p),pinT:Math.max(t,D.server.pinNeu||0),t};merke();pinFuerAlle();danach()});frage()}
 function profilSeite(){wo='profil';let tier=D.stand.profil.avatar||INHALT.avatare[0];const f=h('input.feld',{placeholder:'Vorname',maxLength:16,autocomplete:'off','aria-label':'Vorname',value:D.stand.profil.name||''}),b=h('button.gross',{type:'submit'},'Los!');b.disabled=!f.value.trim();f.addEventListener('input',()=>b.disabled=!f.value.trim());
- const g=h('div.tiere12');const mal=()=>g.replaceChildren(...INHALT.avatare.map(a=>h('button.platz'+(a===tier?'.gold':''),{type:'button','aria-label':a,'aria-pressed':String(a===tier),tipp:()=>{tier=a;klang('tipp');mal()}},bild(a))));mal();
- zeige('wiese',h('form.mitte',{},h('h1',{},'Wie heisst du?'),f,g,b));sage('s/wer_bist');
+ const g=h('div.tiere12'),eigene=[...new Set([tier.startsWith('medien/')&&tier,...(D.server.inhalt.seiten||[]).flatMap(s=>s.bilder.map(b=>'medien/'+b.id))])].filter(Boolean);
+ const foto=!SERVER&&h('label.eigenbild',{},'Eigenes Bild wählen',h('input',{type:'file',accept:'image/*',id:'eigenbild',onchange:tu(async e=>{const d=e.currentTarget.files[0];if(!d)return;tier='medien/'+await mediumLokal(await verkleinern(d,480));eigene.unshift(tier);klang('tipp');mal()})}));
+ const mal=()=>g.replaceChildren(...[...eigene,...INHALT.avatare].map((a,i)=>h('button.platz'+(i<eigene.length?'.foto':'')+(a===tier?'.gold':''),{type:'button','aria-label':i<eigene.length?'eigenes Bild '+(i+1):a.replace('z_',''),'aria-pressed':String(a===tier),tipp:()=>{tier=a;klang('tipp');mal()}},bild(a))));mal();
+ zeige('wiese',h('form.mitte',{},h('h1',{},'Wie heisst du?'),f,b,foto,g));sage('s/wer_bist');
  app.firstChild.addEventListener('submit',e=>{e.preventDefault();D.stand.profil={id:D.stand.profil.id||crypto.randomUUID(),name:f.value.trim(),avatar:tier,t:Date.now()};merke();haus(true)})}
 const installiert=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;let einladung=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();einladung=e;if(wo==='installieren')installieren()});
 function installieren(){wo='installieren';const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),z=(n,t)=>h('div.zeile',{},h('b.nummer',{},n),h('span',{stil:'flex:1;text-align:left'},t));
@@ -140,7 +144,7 @@ function eltern(bleib){const y=scrollY;wo='eltern';const s=D.stand,l=()=>Math.ro
   h('section.block',{},h('h2',{},batzenName()),h('div.zeile',{},'Gespart, verdoppelt sich nach vier Wochen',h('b',{},'CHF '+g.sparen)),h('div.zeile',{},'Für einen Wunsch',h('b',{},'CHF '+g.wunsch)),h('div.zeile',{},'Zum Spenden, verzehnfacht',h('b',{},'CHF '+g.spendeMalZehn)),batzenFeld(s)),
   Object.entries(s.gutscheine).some(([,x])=>!x.eingeloest)&&h('section.block',{},h('h2',{},'Gutscheine'),Object.entries(s.gutscheine).filter(([,x])=>!x.eingeloest).map(([k,x])=>h('div.zeile',{},x.text,h('button.ruhig',{tipp:()=>{s.gutscheine[k]={...x,eingeloest:true,t:Date.now()};merke();eltern()}},'Eingelöst')))),
   !SERVER&&auszahlen(s),!SERVER&&verwaltung(D.server.inhalt,async n=>{await inhaltLokal(n);eltern(true)},mediumLokal),
-  h('section.block',{},h('h2',{},'Verwalten'),h('div.zeile',{},'Name und Tier',h('button.ruhig',{tipp:profilSeite},'Ändern')),h('div.zeile',{},'Eltern-PIN',h('button.ruhig',{tipp:()=>pinSetzen(()=>eltern())},'Ändern')),
+  h('section.block',{},h('h2',{},'Verwalten'),h('div.zeile',{},'Name und Bild',h('button.ruhig',{tipp:profilSeite},'Ändern')),h('div.zeile',{},'Eltern-PIN',h('button.ruhig',{tipp:()=>pinSetzen(()=>eltern())},'Ändern')),
    navigator.share&&h('div.zeile',{},'Fortschritt an den Götti',h('button.ruhig',{tipp:()=>navigator.share({text:bericht(s)}).catch(()=>{})},'Schicken')),
    SERVER?!D.angemeldet&&h('div.zeile',{},'Nicht mit dem Server verbunden',h('button.ruhig',{tipp:codeSeite},'Code eingeben')):[h('div.zeile',{},'Weiteres Kind auf diesem Gerät',h('button.ruhig',{tipp:()=>{neuesKind();profilSeite()}},'Hinzufügen')),alleKinder().length>1&&h('div.zeile',{},s.profil.name+' von diesem Gerät entfernen',sicher('Entfernen',()=>{kindWeg();werSpielt()})),
     h('div.zeile',{},'Sicherung',h('button.ruhig',{tipp:tu(sichern)},'Speichern')),h('label.zeile',{},'Sicherung einspielen',h('input',{type:'file',accept:'.json,application/json',id:'einspielen',stil:'width:auto;max-width:180px',onchange:tu(async e=>{const f=e.currentTarget.files[0];if(f){await einspielen(f);eltern();melde('Die Sicherung ist eingespielt.')}})})),h('p.klein',{},'Alles liegt nur auf diesem Gerät. Speichert ab und zu eine Sicherung, damit bei einem Handywechsel nichts verloren geht. Wer die App löscht, löscht auch den Spielstand.')]));if(!bleib)return;scrollTo(0,y)}

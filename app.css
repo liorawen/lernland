@@ -52,3 +52,5 @@ img{display:block;-webkit-user-drag:none;pointer-events:none}h1,h2,p{margin:0}h1
 .nummer{width:34px;height:34px;border-radius:50%;background:var(--gelb);display:grid;place-items:center;flex:none}.still{text-decoration:underline;padding:10px;color:var(--tinte)}button.hallo{color:inherit}label.zeile{cursor:pointer}
 .zeile button{flex:none}
 .zeile .spass{flex-basis:100%;font-size:15px;opacity:.8}.zeile:has(.spass){flex-wrap:wrap}
+.eigenbild{display:block;background:#fff;border-radius:18px;padding:14px 22px;font:800 18px Baloo;text-align:center;cursor:pointer}.eigenbild input{position:absolute;opacity:0;width:1px;height:1px}.eigenbild:focus-within{outline:3px solid var(--tinte)}
+.platz.foto.gold img{padding:6px;border-radius:20px}.hallo img:is([src^="medien/"],[src^="blob:"]){object-fit:cover;border-radius:50%}.karte img:is([src^="medien/"],[src^="blob:"]){object-fit:cover;border-radius:18px}

@@ -22,10 +22,12 @@ export const wochenGemeinsam=()=>SERVER?D.server.gemeinsam||0:alleKinder().reduc
 export const LAGER='lernland-medien';
 export async function mediumLokal(b){const i=zufall();await(await caches.open(LAGER)).put('medien/'+i,new Response(b,{headers:{'Content-Type':b.type}}));return i}
 export const medien=i=>[...i.themen.flatMap(t=>t.karten.flatMap(k=>[k.bild,k.ton])),...i.seiten.flatMap(s=>s.bilder.map(b=>b.id))].filter(Boolean);
-export async function inhaltLokal(n){const i=D.server.inhalt;for(const l of Object.values(n))for(const x of l){x.id??='e'+zufall();for(const k of x.karten||[])k.id??=zufall()}Object.assign(i,n);leg('lokal',i);const da=new Set(medien(i)),c=await caches.open(LAGER);for(const r of await c.keys())if(!da.has(r.url.split('/').pop()))await c.delete(r)}
+// Eigene Profilbilder der Kinder liegen im selben Lager wie die übrigen eigenen Bilder.
+const alleMedien=()=>[...medien(D.server.inhalt),...alleKinder().map(x=>x.stand.profil.avatar||'').filter(a=>a.startsWith('medien/')).map(a=>a.slice(7))];
+export async function inhaltLokal(n){const i=D.server.inhalt;for(const l of Object.values(n))for(const x of l){x.id??='e'+zufall();for(const k of x.karten||[])k.id??=zufall()}Object.assign(i,n);leg('lokal',i);const da=new Set(alleMedien()),c=await caches.open(LAGER);for(const r of await c.keys())if(!da.has(r.url.split('/').pop()))await c.delete(r)}
 /* Sicherung: alles in einer Datei, bleibt bei den Eltern */
 const alsText=b=>new Promise((ok,nein)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=nein;r.readAsDataURL(b)});
-export async function sicherung(){leg('stand:'+aktiv,D.stand);const c=await caches.open(LAGER),m={};for(const i of medien(D.server.inhalt)){const r=await c.match('medien/'+i);if(r)m[i]=await alsText(await r.blob())}return new File([JSON.stringify({lernland:1,kinder:alleKinder().map(x=>x.stand),inhalt:SERVER?null:D.server.inhalt,medien:m})],'lernland-sicherung.json',{type:'application/json'})}
+export async function sicherung(){leg('stand:'+aktiv,D.stand);const c=await caches.open(LAGER),m={};for(const i of alleMedien()){const r=await c.match('medien/'+i);if(r)m[i]=await alsText(await r.blob())}return new File([JSON.stringify({lernland:1,kinder:alleKinder().map(x=>x.stand),inhalt:SERVER?null:D.server.inhalt,medien:m})],'lernland-sicherung.json',{type:'application/json'})}
 export async function einspielen(datei){let s;try{s=JSON.parse(await datei.text())}catch{}if(s?.lernland!==1||!Array.isArray(s.kinder)||!s.kinder.length)throw Object.assign(new Error('Das ist keine Sicherung aus dem Lernland.'),{status:1});
  leg('stand:'+aktiv,D.stand);
  for(const n of s.kinder){const da=alleKinder().find(x=>x.stand.profil.id&&x.stand.profil.id===n.profil?.id)||alleKinder().find(x=>!x.stand.profil.name);if(SERVER&&(!da||da.k!==aktiv))continue;let k=da?.k;if(!k){k=zufall();kinder.push(k);leg('kinder',kinder)}const neu=mischen(da?.stand||leer(),n);leg('stand:'+k,neu);if(k===aktiv)D.stand=neu}
